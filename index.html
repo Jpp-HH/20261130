@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDGs 性別平權</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入繁體中文字體 Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 基本字體與背景設定 */
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(180deg, #dff6ff 0%, #e9f7df 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 村莊地圖容器：依螢幕大小調整比例，確保手機與桌機都不擁擠 */
+        .village-map {
+            position: relative;
+            width: 100%;
+            min-height: 760px;
+            border-radius: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 20px 45px -15px rgba(34, 84, 61, 0.25), inset 0 0 0 4px rgba(255, 255, 255, 0.65);
+            background: radial-gradient(circle at 50% 35%, #a7df88 0%, #7ec868 55%, #65b353 100%);
+        }
+
+        @media (min-width: 768px) {
+            .village-map {
+                min-height: 0;
+                aspect-ratio: 16 / 10;
+            }
+        }
+
+        /* 茅草屋互動按鈕定位（手機版使用 --mx, --my；桌機版使用 --dx, --dy） */
+        .hut-node {
+            position: absolute;
+            left: var(--mx);
+            top: var(--my);
+            transform: translate(-50%, -50%);
+            z-index: 20;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+            cursor: pointer;
+        }
+
+        @media (min-width: 768px) {
+            .hut-node {
+                left: var(--dx);
+                top: var(--dy);
+            }
+        }
+
+        .hut-node:hover {
+            transform: translate(-50%, -56%) scale(1.08);
+            z-index: 30;
+            filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.22));
+        }
+
+        .hut-node:active {
+            transform: translate(-50%, -50%) scale(0.96);
+        }
+
+        /* 未作答茅草屋的提示浮動動畫 */
+        @keyframes floatBadge {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .pulse-badge {
+            animation: floatBadge 2.2s ease-in-out infinite;
+        }
+
+        /* 雲朵緩慢飄動動畫 */
+        @keyframes driftCloud {
+            0% { transform: translateX(-10%); }
+            50% { transform: translateX(8%); }
+            100% { transform: translateX(-10%); }
+        }
+
+        .cloud-drift-slow {
+            animation: driftCloud 28s ease-in-out infinite;
+        }
+
+        .cloud-drift-fast {
+            animation: driftCloud 20s ease-in-out infinite reverse;
+        }
+
+        /* 彈窗進場動畫 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.9) translateY(12px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-pop {
+            animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 選項按鈕互動樣式 */
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+        }
+
+        /* 通關彩帶飄落動畫 */
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(320px) rotate(540deg); opacity: 0; }
+        }
+
+        .confetti-piece {
+            position: absolute;
+            top: 0;
+            width: 10px;
+            height: 16px;
+            border-radius: 3px;
+            animation: confettiFall 2.4s ease-in infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+    <!-- 頂部導覽列：左上方顯示「SDGs 性別平權」，右上方顯示「答對題數」 -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-emerald-200/80 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <!-- 左上方：網頁標題與 SDG 5 標章 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FF3A21] text-white flex flex-col items-center justify-center shadow-md shrink-0">
+                    <span class="text-[10px] font-bold leading-none opacity-90">SDG</span>
+                    <span class="text-lg font-black leading-none">5</span>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-black tracking-tight text-slate-900 leading-tight">
+                        SDGs 性別平權
+                    </h1>
+                    <p class="text-xs sm:text-sm text-emerald-700 font-medium hidden sm:block">
+                        第一關：平權探索村 — 點擊村莊裡的茅草屋回答問題
+                    </p>
+                </div>
+            </div>
+
+            <!-- 右上方：答對題數與音效開關 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- 音效切換按鈕 -->
+                <button id="soundToggleBtn" type="button" title="切換音效"
+                    class="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                    aria-label="切換音效">
+                    <span id="soundIcon" class="text-lg leading-none">🔊</span>
+                </button>
+
+                <!-- 答對題數顯示牌 -->
+                <div class="flex items-center gap-2 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-2xl shadow-sm">
+                    <span class="text-amber-500 text-lg sm:text-xl">⭐</span>
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-xs sm:text-sm font-bold text-amber-900">答對題數</span>
+                        <span id="correctCountDisplay" class="text-xl sm:text-2xl font-black text-[#FF3A21]">0</span>
+                        <span class="text-xs sm:text-sm font-bold text-amber-700">/ 10</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要遊戲區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+
+        <!-- 任務說明與進度條 -->
+        <section class="bg-white/85 backdrop-blur-sm rounded-2xl p-3.5 sm:p-4 shadow-sm border border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-sm sm:text-base text-slate-700">
+                <span class="text-xl">🏡</span>
+                <span>村莊裡共有 <strong>10 座茅草屋</strong>，全部作答完畢且<strong>答對 8 題以上</strong>即可前往下一關！</span>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="w-36 sm:w-44 h-3 bg-emerald-100 rounded-full overflow-hidden border border-emerald-200">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500 rounded-full" style="width: 0%;"></div>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-emerald-800 whitespace-nowrap">
+                    進度：<span id="answeredCountDisplay">0</span> / 10
+                </span>
+            </div>
+        </section>
+
+        <!-- 村莊地圖畫布 -->
+        <section class="village-map" id="villageMap" aria-label="平權探索村莊地圖">
+            <!-- 背景風景 SVG（天空、山丘、泥土小徑、池塘、樹木、花草） -->
+            <svg class="absolute inset-0 w-full h-full object-cover pointer-events-none" viewBox="0 0 1200 750" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#87d8ff" />
+                        <stop offset="100%" stop-color="#d7f5ff" />
+                    </linearGradient>
+                    <linearGradient id="pondGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#5ec8f2" />
+                        <stop offset="100%" stop-color="#2a9fd6" />
+                    </linearGradient>
+                    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#7ec472" />
+                        <stop offset="100%" stop-color="#5ea654" />
+                    </linearGradient>
+                </defs>
+
+                <!-- 頂部天空 -->
+                <rect x="0" y="0" width="1200" height="175" fill="url(#skyGrad)" />
+
+                <!-- 太陽 -->
+                <circle cx="1060" cy="70" r="36" fill="#fde047" opacity="0.92" />
+                <circle cx="1060" cy="70" r="48" fill="#fef08a" opacity="0.35" />
+
+                <!-- 漂浮白雲 -->
+                <g class="cloud-drift-slow" fill="#ffffff" opacity="0.88">
+                    <ellipse cx="220" cy="65" rx="46" ry="20" />
+                    <ellipse cx="250" cy="56" rx="32" ry="18" />
+                    <ellipse cx="192" cy="62" rx="28" ry="15" />
+                </g>
+                <g class="cloud-drift-fast" fill="#ffffff" opacity="0.82">
+                    <ellipse cx="720" cy="55" rx="52" ry="20" />
+                    <ellipse cx="755" cy="48" rx="34" ry="16" />
+                    <ellipse cx="685" cy="54" rx="30" ry="14" />
+                </g>
+
+                <!-- 遠方山丘 -->
+                <path d="M0,180 Q240,85 520,160 T1200,145 L1200,260 L0,260 Z" fill="url(#hillBack)" />
+                <path d="M0,210 Q360,140 720,195 T1200,185 L1200,750 L0,750 Z" fill="#8fd674" />
+
+                <!-- 草地光影塊 -->
+                <ellipse cx="280" cy="450" rx="260" ry="140" fill="#9de082" opacity="0.45" />
+                <ellipse cx="920" cy="520" rx="280" ry="160" fill="#76be5f" opacity="0.35" />
+
+                <!-- 村莊彎曲泥土道路 -->
+                <path d="M-20,420 C160,400 220,250 420,275 C600,295 570,455 770,435 C950,415 1010,275 1230,300"
+                      fill="none" stroke="#e5c898" stroke-width="54" stroke-linecap="round" opacity="0.92" />
+                <path d="M-20,420 C160,400 220,250 420,275 C600,295 570,455 770,435 C950,415 1010,275 1230,300"
+                      fill="none" stroke="#d5b37c" stroke-width="40" stroke-linecap="round" stroke-dasharray="14 22" opacity="0.45" />
+
+                <!-- 往下延伸的支路 -->
+                <path d="M370,290 C320,450 220,580 460,645 C680,700 840,615 1020,625"
+                      fill="none" stroke="#e5c898" stroke-width="42" stroke-linecap="round" opacity="0.9" />
+
+                <!-- 村莊中央小池塘 -->
+                <g transform="translate(560, 505)">
+                    <ellipse cx="0" cy="0" rx="108" ry="52" fill="#c7e8b5" opacity="0.7" />
+                    <ellipse cx="0" cy="0" rx="95" ry="44" fill="url(#pondGrad)" />
+                    <ellipse cx="-25" cy="-12" rx="28" ry="8" fill="#ffffff" opacity="0.35" />
+                    <ellipse cx="32" cy="14" rx="18" ry="5" fill="#ffffff" opacity="0.28" />
+                    <!-- 荷葉 -->
+                    <circle cx="48" cy="-8" r="11" fill="#43a047" />
+                    <circle cx="-46" cy="12" r="9" fill="#4caf50" />
+                </g>
+
+                <!-- 裝飾樹木群 -->
+                <g id="villageTrees">
+                    <!-- 樹 1 -->
+                    <g transform="translate(75, 255)">
+                        <rect x="-7" y="16" width="14" height="28" rx="4" fill="#8b5a2b" />
+                        <circle cx="0" cy="4" r="26" fill="#2e7d32" />
+                        <circle cx="-14" cy="14" r="18" fill="#388e3c" />
+                        <circle cx="15" cy="14" r="18" fill="#43a047" />
+                    </g>
+                    <!-- 樹 2 -->
+                    <g transform="translate(545, 200) scale(0.9)">
+                        <rect x="-7" y="16" width="14" height="28" rx="4" fill="#8b5a2b" />
+                        <circle cx="0" cy="4" r="26" fill="#2e7d32" />
+                        <circle cx="-14" cy="14" r="18" fill="#388e3c" />
+                        <circle cx="15" cy="14" r="18" fill="#43a047" />
+                    </g>
+                    <!-- 樹 3 -->
+                    <g transform="translate(1125, 225) scale(1.05)">
+                        <rect x="-7" y="16" width="14" height="28" rx="4" fill="#8b5a2b" />
+                        <circle cx="0" cy="4" r="26" fill="#2e7d32" />
+                        <circle cx="-14" cy="14" r="18" fill="#388e3c" />
+                        <circle cx="15" cy="14" r="18" fill="#43a047" />
+                    </g>
+                    <!-- 樹 4 -->
+                    <g transform="translate(75, 650) scale(1.1)">
+                        <rect x="-7" y="16" width="14" height="28" rx="4" fill="#8b5a2b" />
+                        <circle cx="0" cy="4" r="26" fill="#2e7d32" />
+                        <circle cx="-14" cy="14" r="18" fill="#388e3c" />
+                        <circle cx="15" cy="14" r="18" fill="#43a047" />
+                    </g>
+                    <!-- 樹 5 -->
+                    <g transform="translate(1135, 635) scale(0.95)">
+                        <rect x="-7" y="16" width="14" height="28" rx="4" fill="#8b5a2b" />
+                        <circle cx="0" cy="4" r="26" fill="#2e7d32" />
+                        <circle cx="-14" cy="14" r="18" fill="#388e3c" />
+                        <circle cx="15" cy="14" r="18" fill="#43a047" />
+                    </g>
+                    <!-- 樹 6 -->
+                    <g transform="translate(650, 355) scale(0.8)">
+                        <rect x="-7" y="16" width="14" height="28" rx="4" fill="#8b5a2b" />
+                        <circle cx="0" cy="4" r="26" fill="#2e7d32" />
+                        <circle cx="-14" cy="14" r="18" fill="#388e3c" />
+                        <circle cx="15" cy="14" r="18" fill="#43a047" />
+                    </g>
+                </g>
+
+                <!-- 村莊小花點綴 -->
+                <g opacity="0.9">
+                    <circle cx="290" cy="390" r="4" fill="#fb7185" />
+                    <circle cx="304" cy="398" r="3.5" fill="#facc15" />
+                    <circle cx="830" cy="270" r="4" fill="#f472b6" />
+                    <circle cx="845" cy="278" r="3.5" fill="#fef08a" />
+                    <circle cx="455" cy="545" r="4" fill="#ffffff" />
+                    <circle cx="468" cy="552" r="3.5" fill="#fb7185" />
+                    <circle cx="945" cy="505" r="4" fill="#facc15" />
+                </g>
+
+                <!-- 村莊入口木牌 -->
+                <g transform="translate(46, 448)">
+                    <rect x="24" y="24" width="8" height="30" fill="#78350f" />
+                    <rect x="0" y="0" width="56" height="28" rx="5" fill="#b45309" stroke="#78350f" stroke-width="2" />
+                    <text x="28" y="18" text-anchor="middle" fill="#fef3c7" font-size="11" font-weight="bold">平權村</text>
+                </g>
+            </svg>
+
+            <!-- 10 座茅草屋將由 JavaScript 動態渲染到此層 -->
+            <div id="hutsContainer" class="absolute inset-0"></div>
+        </section>
+
+        <!-- 圖例說明 -->
+        <footer class="flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs sm:text-sm text-slate-600 py-1">
+            <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-500 text-white font-bold text-xs">?</span>
+                <span>尚未探索</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500 text-white font-bold text-xs">✓</span>
+                <span>回答正確</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-500 text-white font-bold text-xs">✕</span>
+                <span>回答錯誤（點擊可複習解析）</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- 題目互動彈窗 (Quiz Modal) -->
+    <div id="quizModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="modal-pop bg-white w-full max-w-xl rounded-3xl shadow-2xl border-2 border-amber-200 overflow-hidden">
+            <!-- 彈窗頂部 -->
+            <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-5 sm:px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🛖</span>
+                    <div>
+                        <span id="modalHutLabel" class="text-xs font-bold uppercase tracking-wider bg-white/25 px-2.5 py-0.5 rounded-full">茅草屋 #1</span>
+                        <h2 class="text-base sm:text-lg font-bold mt-0.5">性別平權挑戰題</h2>
+                    </div>
+                </div>
+                <button id="closeQuizModalBtn" type="button"
+                    class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white text-xl font-bold transition-colors"
+                    aria-label="關閉視窗">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 彈窗內容 -->
+            <div class="p-5 sm:p-6">
+                <!-- 題目文字 -->
+                <p id="questionText" class="text-lg sm:text-xl font-bold text-slate-800 leading-relaxed mb-5"></p>
+
+                <!-- 選項清單 -->
+                <div id="optionsContainer" class="flex flex-col gap-3"></div>
+
+                <!-- 答題回饋與知識解析區 -->
+                <div id="feedbackBox" class="hidden mt-5 p-4 rounded-2xl border-2">
+                    <div class="flex items-center gap-2 font-black text-base mb-1" id="feedbackTitle"></div>
+                    <p id="feedbackExplanation" class="text-sm text-slate-700 leading-relaxed"></p>
+                    <div class="mt-4 flex justify-end">
+                        <button id="continueBtn" type="button"
+                            class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md transition-all active:scale-95">
+                            繼續探索村莊 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 結算畫面彈窗 (Result Modal：全部 10 題作答完畢後顯示) -->
+    <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+        <div class="modal-pop relative bg-white w-full max-w-md rounded-3xl shadow-2xl border-2 border-emerald-200 overflow-hidden text-center p-6 sm:p-8">
+            <!-- 彩帶特效容器（過關時顯示） -->
+            <div id="confettiContainer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+            <div class="relative z-10">
+                <div id="resultEmoji" class="text-6xl mb-3">🎉</div>
+                <h2 id="resultTitle" class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">挑戰完成！</h2>
+                <p class="text-sm text-slate-500 font-medium mb-4">第一關：SDGs 性別平權探索村</p>
+
+                <!-- 分數展示卡 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl py-4 px-6 mb-5 inline-flex items-baseline gap-2">
+                    <span class="text-slate-600 font-bold text-sm">你的最終成績</span>
+                    <span id="finalScoreText" class="text-4xl font-black text-[#FF3A21]">0</span>
+                    <span class="text-slate-500 font-bold text-base">/ 10 題</span>
+                </div>
+
+                <!-- 鼓勵或過關訊息 -->
+                <p id="resultMessage" class="text-slate-700 leading-relaxed mb-6 text-sm sm:text-base"></p>
+
+                <!-- 行動按鈕區（重新挑戰 或 前往下一關） -->
+                <div id="resultActionArea" class="flex flex-col gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. 遊戲題庫與茅草屋位置資料 (共 10 題)
+         * ==========================================
+         * dx, dy: 桌機版座標百分比
+         * mx, my: 手機版座標百分比（雙欄交錯排列，避免重疊）
+         */
+        const VILLAGE_HUTS = [
+            {
+                id: 1,
+                name: "東口茅草屋",
+                dx: "16%", dy: "31%",
+                mx: "25%", my: "13%",
+                question: "聯合國永續發展目標「SDG 5 性別平權」的核心目標是什麼？",
+                options: [
+                    "讓所有人都從事完全相同的工作",
+                    "實現性別平等，並賦予所有婦女與女童權力",
+                    "只關注女性的運動表現",
+                    "取消所有家庭制度"
+                ],
+                answer: 1,
+                explanation: "SDG 5 旨在消除對婦女和女童的一切形式歧視與暴力，確保不同性別在政治、經濟、教育與公共生活上都享有平等的參與機會與權利。"
+            },
+            {
+                id: 2,
+                name: "晨曦茅草屋",
+                dx: "36%", dy: "25%",
+                mx: "74%", my: "18%",
+                question: "關於家庭中的「家務分工」，下列哪一種觀念最符合性別平權？",
+                options: [
+                    "煮飯、打掃本來就是媽媽或女生的工作",
+                    "爸爸只要負責賺錢就好，不需要做家事",
+                    "家務是全體家庭成員共同的責任，應依能力與時間分工，不分性別",
+                    "只有小孩放假時才需要做家事"
+                ],
+                answer: 2,
+                explanation: "SDG 5 特別強調「重視並分擔無酬照護與家務勞動」。家是所有成員共同居住的地方，家務應共同分擔，而非由特定性別獨自承擔。"
+            },
+            {
+                id: 3,
+                name: "微風茅草屋",
+                dx: "63%", dy: "24%",
+                mx: "25%", my: "30%",
+                question: "職場上常提到的「同工同酬」代表什麼意思？",
+                options: [
+                    "無論性別，只要從事相同或同等價值的工作，就應獲得相同報酬",
+                    "同一間公司的員工不管職位高低，薪水都要一樣",
+                    "男生因為力氣大，薪水應該比女生高",
+                    "只要工時相同，不論工作內容薪水都相同"
+                ],
+                answer: 0,
+                explanation: "同工同酬是消除職場性別歧視的重要原則，確保薪資評估標準是依據工作價值與表現，而不是員工的性別。"
+            },
+            {
+                id: 4,
+                name: "晴空茅草屋",
+                dx: "85%", dy: "27%",
+                mx: "74%", my: "36%",
+                question: "如果班上的男生喜歡跳芭蕾舞、女生喜歡踢足球或修機器人，我們應該抱持什麼態度？",
+                options: [
+                    "提醒他們這不符合性別形象，勸他們換興趣",
+                    "覺得很奇怪並私下嘲笑他們",
+                    "尊重並鼓勵每個人發展自己的天賦與興趣，不以性別設限",
+                    "只允許他們在家裡偷偷練習"
+                ],
+                answer: 2,
+                explanation: "興趣、才華與職業選擇不應受到性別框架限制。打破「男生該怎樣、女生該怎樣」的刻板印象，每個人才能展現最棒的自己。"
+            },
+            {
+                id: 5,
+                name: "向陽茅草屋",
+                dx: "20%", dy: "53%",
+                mx: "25%", my: "49%",
+                question: "聯合國將每年的哪一天定為「國際婦女節」，以紀念女性在經濟、政治與社會上的貢獻？",
+                options: [
+                    "2 月 14 日",
+                    "3 月 8 日",
+                    "5 月 1 日",
+                    "10 月 10 日"
+                ],
+                answer: 1,
+                explanation: "3 月 8 日為國際婦女節（International Women's Day），用來慶祝女性的成就並持續呼籲全球重視性別平權。"
+            },
+            {
+                id: 6,
+                name: "青草茅草屋",
+                dx: "43%", dy: "44%",
+                mx: "74%", my: "55%",
+                question: "下列哪一句話屬於「性別刻板印象」？",
+                options: [
+                    "每個人都有表達悲傷與流淚的權利",
+                    "男兒有淚不輕彈，哭泣是很沒用的表現",
+                    "不論男女都可以學習程式設計與護理知識",
+                    "情緒管理是每個人都需要學習的課題"
+                ],
+                answer: 1,
+                explanation: "「男兒有淚不輕彈」過度壓抑男性的情緒表達，是典型的性別刻板印象。性別平權也保護男性不受僵化角色期待的束縛。"
+            },
+            {
+                id: 7,
+                name: "溪畔茅草屋",
+                dx: "77%", dy: "48%",
+                mx: "25%", my: "68%",
+                question: "如果在校園或職場遇到令人不舒服的性別歧視言語或性騷擾，正確的應對方式是？",
+                options: [
+                    "為了怕尷尬，默默忍耐當作沒發生",
+                    "檢討是不是自己的穿著或行為有問題",
+                    "勇敢表達拒絕、盡量保留證據，並向師長、主管或申訴管道求助",
+                    "馬上轉學或離職，不要告訴任何人"
+                ],
+                answer: 2,
+                explanation: "每個人都擁有身體自主權與免於騷擾的權利。遇到騷擾絕對不是被害者的錯，勇於求助與申訴才能制止不當行為。"
+            },
+            {
+                id: 8,
+                name: "豐收茅草屋",
+                dx: "25%", dy: "77%",
+                mx: "74%", my: "74%",
+                question: "關於教育與學習資源，性別平權強調的是什麼？",
+                options: [
+                    "所有性別的人都應享有平等的受教權、科系選擇與學習資源",
+                    "理工科應該優先錄取男生，文科優先錄取女生",
+                    "資源有限時，應該先讓家中男孩讀書",
+                    "只需要保障國小階段的平等教育即可"
+                ],
+                answer: 0,
+                explanation: "平等的受教權是打破貧窮與不平等的關鍵，無論性別都應能自由探索 STEM（科學、科技、工程、數學）或人文藝術等所有領域。"
+            },
+            {
+                id: 9,
+                name: "星光茅草屋",
+                dx: "57%", dy: "79%",
+                mx: "25%", my: "86%",
+                question: "職場中常說的「玻璃天花板」是指女性或少數性別在晉升高階主管時遇到無形障礙，下列何者有助於改善此現象？",
+                options: [
+                    "規定女性結婚生子後就必須轉任兼職",
+                    "建立公開透明、以能力為導向的升遷制度，並提供不分性別的育兒友善措施",
+                    "面試時詢問女性何時打算懷孕",
+                    "只舉辦男性主管的培訓課程"
+                ],
+                answer: 1,
+                explanation: "公平的升遷考核、同工同酬與鼓勵雙親共同請領育嬰假等友善政策，能有效消除職場上的「玻璃天花板」。"
+            },
+            {
+                id: 10,
+                name: "幸福茅草屋",
+                dx: "84%", dy: "75%",
+                mx: "74%", my: "91%",
+                question: "推動「性別平權」最終是為了讓誰受益？",
+                options: [
+                    "只對女性有好處",
+                    "只對男性有好處",
+                    "讓所有性別的人都能免於歧視與框架束縛，自由發揮潛能，讓整個社會更幸福進步",
+                    "只對政府官員有好處"
+                ],
+                answer: 2,
+                explanation: "性別平權不是零和遊戲，當每個人都能依據特質與意願自由發展時，家庭、企業與整個社會都會更有創造力與凝聚力！"
+            }
+        ];
+
+        /**
+         * ==========================================
+         * 2. 遊戲狀態管理
+         * ==========================================
+         */
+        const gameState = {
+            // 記錄每一座茅草屋的作答結果：{ [hutId]: { selectedIndex: number, isCorrect: boolean } }
+            answers: {},
+            correctCount: 0,
+            currentHutId: null,
+            soundEnabled: true,
+            resultShown: false
+        };
+
+        /**
+         * ==========================================
+         * 3. 簡易 Web Audio API 音效合成（無須外部音檔）
+         * ==========================================
+         */
+        let audioCtx = null;
+
+        function playTone(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(660, now + 0.08);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'correct') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.linearRampToValueAtTime(175, now + 0.25);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'win') {
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                        g.gain.setValueAtTime(0.14, now + idx * 0.11);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.35);
+                        o.start(now + idx * 0.11);
+                        o.stop(now + idx * 0.11 + 0.35);
+                    });
+                }
+            } catch (err) {
+                // 若瀏覽器不支援 Web Audio，靜默忽略不影響遊戲進行
+                console.warn('音效播放略過:', err);
+            }
+        }
+
+        /**
+         * ==========================================
+         * 4. 生成茅草屋 SVG 圖案
+         * ==========================================
+         */
+        function createHutSVG(status) {
+            // 根據作答狀態微調窗戶燈光顏色
+            const windowColor = status === 'correct' ? '#fef08a' : (status === 'wrong' ? '#cbd5e1' : '#bae6fd');
+            const roofMain = status === 'correct' ? '#d99b38' : '#c68b2c';
+            const roofHighlight = status === 'correct' ? '#f0bc5e' : '#dfa94b';
+
+            return `
+                <svg class="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 drop-shadow-md" viewBox="0 0 120 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 地面陰影 -->
+                    <ellipse cx="60" cy="98" rx="44" ry="9" fill="#1e4620" opacity="0.28" />
+
+                    <!-- 茅草屋土牆 -->
+                    <rect x="26" y="54" width="68" height="42" rx="5" fill="#f5e6c8" stroke="#9c6b3b" stroke-width="2.5" />
+                    <!-- 牆面木條裝飾 -->
+                    <line x1="26" y1="68" x2="94" y2="68" stroke="#e2cca5" stroke-width="2" />
+
+                    <!-- 木門 -->
+                    <path d="M51 96 V69 C51 64 69 64 69 69 V96 Z" fill="#8b5a2b" stroke="#5c3a1a" stroke-width="2" />
+                    <circle cx="64" cy="83" r="2.2" fill="#facc15" />
+
+                    <!-- 左右小窗戶 -->
+                    <rect x="33" y="69" width="12" height="12" rx="2" fill="${windowColor}" stroke="#7c4d25" stroke-width="2" />
+                    <line x1="39" y1="69" x2="39" y2="81" stroke="#7c4d25" stroke-width="1.5" />
+                    <line x1="33" y1="75" x2="45" y2="75" stroke="#7c4d25" stroke-width="1.5" />
+
+                    <rect x="75" y="69" width="12" height="12" rx="2" fill="${windowColor}" stroke="#7c4d25" stroke-width="2" />
+                    <line x1="81" y1="69" x2="81" y2="81" stroke="#7c4d25" stroke-width="1.5" />
+                    <line x1="75" y1="75" x2="87" y2="75" stroke="#7c4d25" stroke-width="1.5" />
+
+                    <!-- 茅草屋頂（多層次稻草紋理） -->
+                    <path d="M12 60 Q60 6 108 60 L102 64 Q60 52 18 64 Z" fill="${roofMain}" stroke="#8a5a18" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M22 54 Q60 14 98 54" fill="${roofHighlight}" opacity="0.65" />
+                    <!-- 屋頂茅草線條 -->
+                    <path d="M60 16 L60 54 M44 26 L36 58 M76 26 L84 58 M32 38 L22 60 M88 38 L98 60" stroke="#9a671e" stroke-width="2" stroke-linecap="round" opacity="0.7" />
+                    <!-- 屋頂草束頂冠 -->
+                    <ellipse cx="60" cy="17" rx="10" ry="5" fill="#b4781f" stroke="#7c4d12" stroke-width="2" />
+                </svg>
+            `;
+        }
+
+        /**
+         * ==========================================
+         * 5. 渲染村莊裡的 10 座茅草屋
+         * ==========================================
+         */
+        function renderHuts() {
+            const container = document.getElementById('hutsContainer');
+            container.innerHTML = '';
+
+            VILLAGE_HUTS.forEach(hut => {
+                const record = gameState.answers[hut.id];
+                let status = 'unanswered';
+                if (record) {
+                    status = record.isCorrect ? 'correct' : 'wrong';
+                }
+
+                // 狀態徽章樣式
+                let badgeHtml = '';
+                if (status === 'unanswered') {
+                    badgeHtml = `
+                        <span class="pulse-badge absolute -top-1 right-1 sm:right-2 w-7 h-7 rounded-full bg-amber-500 text-white border-2 border-white shadow-md flex items-center justify-center font-black text-sm">
+                            ?
+                        </span>
+                    `;
+                } else if (status === 'correct') {
+                    badgeHtml = `
+                        <span class="absolute -top-1 right-1 sm:right-2 w-7 h-7 rounded-full bg-emerald-500 text-white border-2 border-white shadow-md flex items-center justify-center font-black text-sm">
+                            ✓
+                        </span>
+                    `;
+                } else {
+                    badgeHtml = `
+                        <span class="absolute -top-1 right-1 sm:right-2 w-7 h-7 rounded-full bg-rose-500 text-white border-2 border-white shadow-md flex items-center justify-center font-black text-sm">
+                            ✕
+                        </span>
+                    `;
+                }
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'hut-node flex flex-col items-center group focus:outline-none';
+                btn.style.setProperty('--dx', hut.dx);
+                btn.style.setProperty('--dy', hut.dy);
+                btn.style.setProperty('--mx', hut.mx);
+                btn.style.setProperty('--my', hut.my);
+                btn.setAttribute('aria-label', `第 ${hut.id} 題：${hut.name}`);
+
+                btn.innerHTML = `
+                    <div class="relative">
+                        ${createHutSVG(status)}
+                        ${badgeHtml}
+                    </div>
+                    <span class="-mt-2 px-2.5 py-0.5 rounded-full text-xs font-bold shadow-sm border transition-colors whitespace-nowrap
+                        ${status === 'correct'
+                            ? 'bg-emerald-600 text-white border-emerald-200'
+                            : status === 'wrong'
+                                ? 'bg-rose-600 text-white border-rose-200'
+                                : 'bg-white/95 text-amber-950 border-amber-300 group-hover:bg-amber-500 group-hover:text-white'
+                        }">
+                        ${hut.id}. ${hut.name}
+                    </span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    playTone('click');
+                    openQuizModal(hut.id);
+                });
+
+                container.appendChild(btn);
+            });
+        }
+
+        /**
+         * ==========================================
+         * 6. 開啟題目彈窗與處理作答邏輯
+         * ==========================================
+         */
+        const quizModal = document.getElementById('quizModal');
+        const modalHutLabel = document.getElementById('modalHutLabel');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const feedbackBox = document.getElementById('feedbackBox');
+        const feedbackTitle = document.getElementById('feedbackTitle');
+        const feedbackExplanation = document.getElementById('feedbackExplanation');
+        const continueBtn = document.getElementById('continueBtn');
+
+        function openQuizModal(hutId) {
+            const hut = VILLAGE_HUTS.find(h => h.id === hutId);
+            if (!hut) return;
+
+            gameState.currentHutId = hutId;
+            const existingRecord = gameState.answers[hutId];
+
+            modalHutLabel.textContent = `茅草屋 #${hut.id} · ${hut.name}`;
+            questionText.textContent = `Q${hut.id}. ${hut.question}`;
+            optionsContainer.innerHTML = '';
+
+            const optionLabels = ['A', 'B', 'C', 'D'];
+
+            hut.options.forEach((optText, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'option-btn w-full text-left px-4 py-3.5 rounded-2xl border-2 font-medium text-sm sm:text-base flex items-start gap-3';
+
+                // 若此題尚未作答
+                if (!existingRecord) {
+                    btn.classList.add('bg-slate-50', 'border-slate-200', 'hover:border-amber-400', 'hover:bg-amber-50/70', 'text-slate-800');
+                    btn.addEventListener('click', () => handleAnswerSelect(hut, index));
+                } else {
+                    // 已作答過，顯示檢視模式
+                    btn.disabled = true;
+                    if (index === hut.answer) {
+                        btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900', 'font-bold');
+                    } else if (index === existingRecord.selectedIndex && !existingRecord.isCorrect) {
+                        btn.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+                    } else {
+                        btn.classList.add('bg-slate-50', 'border-slate-200', 'text-slate-400', 'opacity-70');
+                    }
+                }
+
+                btn.innerHTML = `
+                    <span class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center font-black text-xs
+                        ${existingRecord && index === hut.answer
+                            ? 'bg-emerald-500 text-white'
+                            : existingRecord && index === existingRecord.selectedIndex && !existingRecord.isCorrect
+                                ? 'bg-rose-500 text-white'
+                                : 'bg-amber-100 text-amber-800'
+                        }">
+                        ${optionLabels[index]}
+                    </span>
+                    <span class="leading-snug pt-0.5">${optText}</span>
+                `;
+
+                optionsContainer.appendChild(btn);
+            });
+
+            // 若已作答過，直接顯示解析回饋
+            if (existingRecord) {
+                showFeedback(existingRecord.isCorrect, hut.explanation);
+            } else {
+                feedbackBox.classList.add('hidden');
+            }
+
+            quizModal.classList.remove('hidden');
+            quizModal.classList.add('flex');
+        }
+
+        function handleAnswerSelect(hut, selectedIndex) {
+            // 防止重複作答
+            if (gameState.answers[hut.id]) return;
+
+            const isCorrect = selectedIndex === hut.answer;
+            gameState.answers[hut.id] = { selectedIndex, isCorrect };
+
+            if (isCorrect) {
+                gameState.correctCount += 1;
+                playTone('correct');
+            } else {
+                playTone('wrong');
+            }
+
+            // 更新畫面計分、進度與村莊茅草屋狀態
+            updateHUD();
+            renderHuts();
+
+            // 重新整理選項樣式以標示正確與錯誤答案
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('bg-slate-50', 'border-slate-200', 'hover:border-amber-400', 'hover:bg-amber-50/70', 'text-slate-800');
+                const badge = btn.querySelector('span');
+
+                if (idx === hut.answer) {
+                    btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900', 'font-bold');
+                    badge.className = 'w-7 h-7 rounded-lg shrink-0 flex items-center justify-center font-black text-xs bg-emerald-500 text-white';
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+                    badge.className = 'w-7 h-7 rounded-lg shrink-0 flex items-center justify-center font-black text-xs bg-rose-500 text-white';
+                } else {
+                    btn.classList.add('bg-slate-50', 'border-slate-200', 'text-slate-400', 'opacity-65');
+                }
+            });
+
+            showFeedback(isCorrect, hut.explanation);
+
+            // 若已經完成全部 10 題，修改按鈕文字提示查看結果
+            const answeredTotal = Object.keys(gameState.answers).length;
+            continueBtn.textContent = answeredTotal === VILLAGE_HUTS.length
+                ? '查看總成績 →'
+                : '繼續探索村莊 →';
+        }
+
+        function showFeedback(isCorrect, explanation) {
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'bg-rose-50', 'border-rose-300');
+
+            if (isCorrect) {
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300');
+                feedbackTitle.className = 'flex items-center gap-2 font-black text-base mb-1 text-emerald-700';
+                feedbackTitle.innerHTML = '<span>🎉</span><span>答對了！太棒了！</span>';
+            } else {
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300');
+                feedbackTitle.className = 'flex items-center gap-2 font-black text-base mb-1 text-rose-700';
+                feedbackTitle.innerHTML = '<span>💡</span><span>答錯了，沒關係，一起來看看正確觀念：</span>';
+            }
+
+            feedbackExplanation.textContent = explanation;
+        }
+
+        function closeQuizModal() {
+            quizModal.classList.add('hidden');
+            quizModal.classList.remove('flex');
+
+            // 檢查是否 10 題都已作答完畢
+            const answeredTotal = Object.keys(gameState.answers).length;
+            if (answeredTotal === VILLAGE_HUTS.length && !gameState.resultShown) {
+                gameState.resultShown = true;
+                setTimeout(showFinalResult, 220);
+            }
+        }
+
+        /**
+         * ==========================================
+         * 7. 更新頂部答對題數與進度條
+         * ==========================================
+         */
+        function updateHUD() {
+            const answeredTotal = Object.keys(gameState.answers).length;
+            document.getElementById('correctCountDisplay').textContent = gameState.correctCount;
+            document.getElementById('answeredCountDisplay').textContent = answeredTotal;
+            document.getElementById('progressBar').style.width = `${(answeredTotal / VILLAGE_HUTS.length) * 100}%`;
+        }
+
+        /**
+         * ==========================================
+         * 8. 結算判斷邏輯（< 8 題重新挑戰；>= 8 題前往下一關）
+         * ==========================================
+         */
+        function showFinalResult() {
+            const resultModal = document.getElementById('resultModal');
+            const resultEmoji = document.getElementById('resultEmoji');
+            const resultTitle = document.getElementById('resultTitle');
+            const finalScoreText = document.getElementById('finalScoreText');
+            const resultMessage = document.getElementById('resultMessage');
+            const resultActionArea = document.getElementById('resultActionArea');
+            const confettiContainer = document.getElementById('confettiContainer');
+
+            const score = gameState.correctCount;
+            finalScoreText.textContent = score;
+            confettiContainer.innerHTML = '';
+            resultActionArea.innerHTML = '';
+
+            if (score >= 8) {
+                // 大於等於 8 題：顯示前往下一關畫面與按鈕（連結至 level2.html）
+                playTone('win');
+                resultEmoji.textContent = '🏆';
+                resultTitle.textContent = '恭喜過關！';
+                resultTitle.className = 'text-2xl sm:text-3xl font-black text-emerald-700 mb-2';
+                resultMessage.textContent = '你已經充分掌握了平權探索村裡的性別平權知識！準備好迎接第二關的進階挑戰了嗎？';
+
+                // 產生彩帶動畫
+                const colors = ['#FF3A21', '#facc15', '#34d399', '#38bdf8', '#a78bfa'];
+                for (let i = 0; i < 24; i++) {
+                    const piece = document.createElement('div');
+                    piece.className = 'confetti-piece';
+                    piece.style.left = `${Math.random() * 100}%`;
+                    piece.style.backgroundColor = colors[i % colors.length];
+                    piece.style.animationDelay = `${Math.random() * 1.5}s`;
+                    piece.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
+                    confettiContainer.appendChild(piece);
+                }
+
+                // 連結到第二個網頁 level2.html 的按鈕
+                const nextLink = document.createElement('a');
+                nextLink.href = 'level2.html';
+                nextLink.className = 'w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-lg shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 inline-flex items-center justify-center gap-2';
+                nextLink.innerHTML = '<span>下一關</span><span>🚀</span>';
+                resultActionArea.appendChild(nextLink);
+
+                // 提供次要的再玩一次按鈕（選用）
+                const replayBtn = document.createElement('button');
+                replayBtn.type = 'button';
+                replayBtn.className = 'w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm transition-colors';
+                replayBtn.textContent = '再玩一次第一關';
+                replayBtn.addEventListener('click', () => {
+                    window.location.href = 'index.html';
+                });
+                resultActionArea.appendChild(replayBtn);
+
+            } else {
+                // 小於 8 題：顯示重新挑戰訊息與重新載入第一頁按鈕
+                playTone('wrong');
+                resultEmoji.textContent = '💪';
+                resultTitle.textContent = '差一點就過關了！';
+                resultTitle.className = 'text-2xl sm:text-3xl font-black text-amber-600 mb-2';
+                resultMessage.textContent = `需要答對 8 題以上才能前往下一關喔！你答對了 ${score} 題，回顧剛剛的平權小知識，重新挑戰一次吧！`;
+
+                const retryBtn = document.createElement('button');
+                retryBtn.type = 'button';
+                retryBtn.className = 'w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-lg shadow-lg shadow-orange-500/30 transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2';
+                retryBtn.innerHTML = '<span>🔄</span><span>重新挑戰</span>';
+                retryBtn.addEventListener('click', () => {
+                    // 重新載入第一頁網頁
+                    window.location.reload();
+                });
+                resultActionArea.appendChild(retryBtn);
+            }
+
+            resultModal.classList.remove('hidden');
+            resultModal.classList.add('flex');
+        }
+
+        /**
+         * ==========================================
+         * 9. 事件綁定與初始化
+         * ==========================================
+         */
+        document.getElementById('closeQuizModalBtn').addEventListener('click', closeQuizModal);
+        continueBtn.addEventListener('click', closeQuizModal);
+
+        // 點擊彈窗外部背景也可關閉
+        quizModal.addEventListener('click', (e) => {
+            if (e.target === quizModal) {
+                closeQuizModal();
+            }
+        });
+
+        // 音效開關
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            document.getElementById('soundIcon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+        });
+
+        // 頁面載入完成後初始化村莊地圖
+        window.addEventListener('DOMContentLoaded', () => {
+            renderHuts();
+            updateHUD();
+        });
+    </script>
+</body>
+</html>

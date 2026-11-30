@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDGs 性別平權-情境題</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入繁體中文字體 Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 基本字體與背景設定 */
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(180deg, #e0f2fe 0%, #fef3c7 55%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 遊樂園地圖容器 */
+        .park-map {
+            position: relative;
+            width: 100%;
+            min-height: 620px;
+            border-radius: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 20px 45px -15px rgba(14, 116, 144, 0.25), inset 0 0 0 4px rgba(255, 255, 255, 0.75);
+            background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 42%, #86efac 42%, #4ade80 100%);
+        }
+
+        @media (min-width: 768px) {
+            .park-map {
+                min-height: 0;
+                aspect-ratio: 16 / 10;
+            }
+        }
+
+        /* 摩天輪緩慢旋轉動畫 */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .ferris-wheel-spin {
+            transform-origin: 265px 215px;
+            animation: spinSlow 28s linear infinite;
+        }
+
+        /* 氣球上下漂浮動畫 */
+        @keyframes floatBalloon {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .balloon-float {
+            animation: floatBalloon 3.8s ease-in-out infinite;
+        }
+
+        .balloon-float-delay {
+            animation: floatBalloon 4.4s ease-in-out 1.2s infinite;
+        }
+
+        /* 雲朵飄動動畫 */
+        @keyframes driftCloud {
+            0% { transform: translateX(-8%); }
+            50% { transform: translateX(8%); }
+            100% { transform: translateX(-8%); }
+        }
+
+        .cloud-drift {
+            animation: driftCloud 24s ease-in-out infinite;
+        }
+
+        /* 隨機花朵互動按鈕 */
+        .flower-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 25;
+            cursor: pointer;
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+        }
+
+        .flower-node:hover {
+            transform: translate(-50%, -58%) scale(1.12);
+            z-index: 35;
+            filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.22));
+        }
+
+        .flower-node:active {
+            transform: translate(-50%, -50%) scale(0.95);
+        }
+
+        /* 花朵輕微搖曳動畫 */
+        @keyframes flowerSway {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(4deg); }
+        }
+
+        .flower-sway {
+            transform-origin: bottom center;
+            animation: flowerSway 3s ease-in-out infinite;
+        }
+
+        /* 未完成提示徽章彈跳 */
+        @keyframes floatBadge {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .pulse-badge {
+            animation: floatBadge 2s ease-in-out infinite;
+        }
+
+        /* 彈窗進場動畫 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.9) translateY(14px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-pop {
+            animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 可拖曳卡片樣式 */
+        .drag-card {
+            cursor: grab;
+            touch-action: none;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .drag-card:active {
+            cursor: grabbing;
+        }
+
+        .drag-card.dragging {
+            opacity: 0.45;
+            transform: scale(0.97);
+        }
+
+        .drag-card.selected-card {
+            box-shadow: 0 0 0 3px #f59e0b;
+            border-color: #f59e0b;
+            transform: translateY(-2px);
+        }
+
+        /* 放置區高亮效果 */
+        .drop-zone {
+            transition: all 0.2s ease;
+        }
+
+        .drop-zone.drag-over {
+            transform: scale(1.02);
+            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.45);
+        }
+
+        /* 觸控拖曳時的漂浮影子卡片 */
+        .touch-drag-ghost {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0.92;
+            transform: translate(-50%, -50%) scale(1.03);
+            box-shadow: 0 18px 32px rgba(15, 23, 42, 0.28);
+        }
+
+        /* 彩帶飄落動畫 */
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(340px) rotate(540deg); opacity: 0; }
+        }
+
+        .confetti-piece {
+            position: absolute;
+            top: 0;
+            width: 10px;
+            height: 16px;
+            border-radius: 3px;
+            animation: confettiFall 2.4s ease-in infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+    <!-- 頂部導覽列：左上方顯示「SDGs 性別平權-情境題」，右上方顯示「答對題數」 -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-sky-200/80 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <!-- 左上方：網頁標題與 SDG 5 標章 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FF3A21] text-white flex flex-col items-center justify-center shadow-md shrink-0">
+                    <span class="text-[10px] font-bold leading-none opacity-90">SDG</span>
+                    <span class="text-lg font-black leading-none">5</span>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-2xl font-black tracking-tight text-slate-900 leading-tight">
+                        SDGs 性別平權-情境題
+                    </h1>
+                    <p class="text-xs sm:text-sm text-sky-700 font-medium hidden sm:block">
+                        第二關：平權遊樂園 — 尋找草地上的 3 朵花朵，完成觀念分類挑戰
+                    </p>
+                </div>
+            </div>
+
+            <!-- 右上方：音效開關與答對題數 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="soundToggleBtn" type="button" title="切換音效"
+                    class="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                    aria-label="切換音效">
+                    <span id="soundIcon" class="text-lg leading-none">🔊</span>
+                </button>
+
+                <!-- 答對題數顯示牌 -->
+                <div class="flex items-center gap-2 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-2xl shadow-sm">
+                    <span class="text-amber-500 text-lg sm:text-xl">⭐</span>
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-xs sm:text-sm font-bold text-amber-900">答對題數</span>
+                        <span id="correctCountDisplay" class="text-xl sm:text-2xl font-black text-[#FF3A21]">0</span>
+                        <span class="text-xs sm:text-sm font-bold text-amber-700">/ 6</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要遊戲區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+
+        <!-- 任務說明與進度條 -->
+        <section class="bg-white/90 backdrop-blur-sm rounded-2xl p-3.5 sm:p-4 shadow-sm border border-sky-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-sm sm:text-base text-slate-700">
+                <span class="text-xl">🎡</span>
+                <span>點擊遊樂園下半部的 <strong>3 朵花朵</strong>，將每組 2 個觀念拖曳至「性別平等」或「性別不平等」框中（共 6 題）！</span>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="w-36 sm:w-44 h-3 bg-sky-100 rounded-full overflow-hidden border border-sky-200">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-sky-500 to-indigo-500 transition-all duration-500 rounded-full" style="width: 0%;"></div>
+                </div>
+                <span class="text-xs sm:text-sm font-bold text-sky-800 whitespace-nowrap">
+                    進度：<span id="answeredCountDisplay">0</span> / 6 題
+                </span>
+            </div>
+        </section>
+
+        <!-- 遊樂園地圖畫布 -->
+        <section class="park-map" id="parkMap" aria-label="平權遊樂園地圖">
+            <!-- 遊樂園背景 SVG（天空、摩天輪、雲霄飛車、馬戲團帳篷、旋轉木馬、熱氣球、步道與草地） -->
+            <svg class="absolute inset-0 w-full h-full object-cover pointer-events-none" viewBox="0 0 1200 750" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="parkSky" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8" />
+                        <stop offset="55%" stop-color="#bae6fd" />
+                        <stop offset="100%" stop-color="#fef3c7" />
+                    </linearGradient>
+                    <linearGradient id="parkLawn" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#86efac" />
+                        <stop offset="100%" stop-color="#4ade80" />
+                    </linearGradient>
+                    <linearGradient id="tentRoof" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fb7185" />
+                        <stop offset="100%" stop-color="#e11d48" />
+                    </linearGradient>
+                </defs>
+
+                <!-- 天空背景 -->
+                <rect x="0" y="0" width="1200" height="390" fill="url(#parkSky)" />
+
+                <!-- 太陽與光芒 -->
+                <circle cx="1090" cy="82" r="36" fill="#fde047" />
+                <circle cx="1090" cy="82" r="52" fill="#fef08a" opacity="0.38" />
+
+                <!-- 飄動白雲 -->
+                <g class="cloud-drift" fill="#ffffff" opacity="0.9">
+                    <ellipse cx="140" cy="74" rx="48" ry="20" />
+                    <ellipse cx="176" cy="66" rx="34" ry="18" />
+                    <ellipse cx="110" cy="72" rx="30" ry="15" />
+
+                    <ellipse cx="760" cy="68" rx="54" ry="22" />
+                    <ellipse cx="800" cy="60" rx="36" ry="18" />
+                    <ellipse cx="722" cy="66" rx="32" ry="15" />
+                </g>
+
+                <!-- 遠景彩虹 -->
+                <path d="M430 355 A280 220 0 0 1 990 355" fill="none" stroke="#fda4af" stroke-width="10" opacity="0.35" />
+                <path d="M442 355 A268 208 0 0 1 978 355" fill="none" stroke="#fde047" stroke-width="10" opacity="0.35" />
+                <path d="M454 355 A256 196 0 0 1 966 355" fill="none" stroke="#93c5fd" stroke-width="10" opacity="0.35" />
+
+                <!-- 漂浮氣球群 -->
+                <g class="balloon-float">
+                    <line x1="470" y1="120" x2="470" y2="178" stroke="#94a3b8" stroke-width="2" />
+                    <ellipse cx="470" cy="102" rx="18" ry="22" fill="#f43f5e" />
+                    <ellipse cx="464" cy="95" rx="4" ry="7" fill="#ffffff" opacity="0.45" />
+
+                    <line x1="500" y1="140" x2="495" y2="195" stroke="#94a3b8" stroke-width="2" />
+                    <ellipse cx="502" cy="122" rx="16" ry="20" fill="#facc15" />
+                </g>
+                <g class="balloon-float-delay">
+                    <line x1="965" y1="125" x2="965" y2="180" stroke="#94a3b8" stroke-width="2" />
+                    <ellipse cx="965" cy="106" rx="17" ry="21" fill="#a855f7" />
+                    <ellipse cx="959" cy="100" rx="4" ry="7" fill="#ffffff" opacity="0.4" />
+                </g>
+
+                <!-- 遊樂設施 1：雲霄飛車（右上方） -->
+                <g id="rollerCoaster">
+                    <!-- 支撐柱 -->
+                    <line x1="775" y1="240" x2="775" y2="380" stroke="#94a3b8" stroke-width="5" />
+                    <line x1="860" y1="158" x2="860" y2="380" stroke="#94a3b8" stroke-width="5" />
+                    <line x1="955" y1="255" x2="955" y2="380" stroke="#94a3b8" stroke-width="5" />
+                    <line x1="1045" y1="190" x2="1045" y2="380" stroke="#94a3b8" stroke-width="5" />
+                    <line x1="1135" y1="275" x2="1135" y2="380" stroke="#94a3b8" stroke-width="5" />
+                    <!-- 軌道 -->
+                    <path d="M710,330 Q790,260 855,155 Q910,95 955,255 Q1000,320 1045,190 Q1090,145 1170,310"
+                          fill="none" stroke="#ef4444" stroke-width="10" stroke-linecap="round" />
+                    <path d="M710,330 Q790,260 855,155 Q910,95 955,255 Q1000,320 1045,190 Q1090,145 1170,310"
+                          fill="none" stroke="#fef08a" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" />
+                    <!-- 雲霄飛車車廂 -->
+                    <g transform="translate(845, 134) rotate(-25)">
+                        <rect x="0" y="0" width="28" height="14" rx="5" fill="#2563eb" stroke="#ffffff" stroke-width="2" />
+                        <rect x="31" y="2" width="26" height="14" rx="5" fill="#f59e0b" stroke="#ffffff" stroke-width="2" />
+                    </g>
+                </g>
+
+                <!-- 遊樂設施 2：巨型摩天輪（左上方） -->
+                <g id="ferrisWheel">
+                    <!-- 底座支架 -->
+                    <line x1="265" y1="215" x2="180" y2="382" stroke="#475569" stroke-width="10" stroke-linecap="round" />
+                    <line x1="265" y1="215" x2="350" y2="382" stroke="#475569" stroke-width="10" stroke-linecap="round" />
+                    <rect x="155" y="372" width="220" height="16" rx="6" fill="#334155" />
+
+                    <!-- 旋轉輪盤與座艙 -->
+                    <g class="ferris-wheel-spin">
+                        <circle cx="265" cy="215" r="126" fill="none" stroke="#ffffff" stroke-width="7" />
+                        <circle cx="265" cy="215" r="98" fill="none" stroke="#fbbf24" stroke-width="3" stroke-dasharray="8 8" />
+                        <!-- 輻條 -->
+                        <line x1="265" y1="89" x2="265" y2="341" stroke="#e2e8f0" stroke-width="3" />
+                        <line x1="139" y1="215" x2="391" y2="215" stroke="#e2e8f0" stroke-width="3" />
+                        <line x1="176" y1="126" x2="354" y2="304" stroke="#e2e8f0" stroke-width="3" />
+                        <line x1="354" y1="126" x2="176" y2="304" stroke="#e2e8f0" stroke-width="3" />
+                        <!-- 8 個繽紛座艙 -->
+                        <rect x="253" y="75" width="24" height="20" rx="6" fill="#ef4444" stroke="#fff" stroke-width="2" />
+                        <rect x="253" y="335" width="24" height="20" rx="6" fill="#3b82f6" stroke="#fff" stroke-width="2" />
+                        <rect x="125" y="205" width="24" height="20" rx="6" fill="#10b981" stroke="#fff" stroke-width="2" />
+                        <rect x="381" y="205" width="24" height="20" rx="6" fill="#f59e0b" stroke="#fff" stroke-width="2" />
+                        <rect x="164" y="114" width="24" height="20" rx="6" fill="#a855f7" stroke="#fff" stroke-width="2" />
+                        <rect x="342" y="294" width="24" height="20" rx="6" fill="#ec4899" stroke="#fff" stroke-width="2" />
+                        <rect x="342" y="114" width="24" height="20" rx="6" fill="#06b6d4" stroke="#fff" stroke-width="2" />
+                        <rect x="164" y="294" width="24" height="20" rx="6" fill="#f97316" stroke="#fff" stroke-width="2" />
+                    </g>
+                    <!-- 中心軸 -->
+                    <circle cx="265" cy="215" r="18" fill="#f59e0b" stroke="#ffffff" stroke-width="4" />
+                </g>
+
+                <!-- 遊樂設施 3：馬戲團帳篷（中上方偏左） -->
+                <g transform="translate(465, 225)">
+                    <polygon points="85,0 0,72 170,72" fill="url(#tentRoof)" />
+                    <polygon points="85,0 42,72 128,72" fill="#fff1f2" />
+                    <polygon points="85,0 68,72 102,72" fill="#fb7185" />
+                    <!-- 帳篷主體 -->
+                    <rect x="10" y="72" width="150" height="82" fill="#ffffff" stroke="#f43f5e" stroke-width="3" />
+                    <rect x="32" y="72" width="26" height="82" fill="#ffe4e6" />
+                    <rect x="112" y="72" width="26" height="82" fill="#ffe4e6" />
+                    <!-- 帳篷入口 -->
+                    <path d="M62,154 L85,100 L108,154 Z" fill="#9f1239" />
+                    <!-- 頂端小旗 -->
+                    <line x1="85" y1="-22" x2="85" y2="2" stroke="#f59e0b" stroke-width="4" />
+                    <polygon points="85,-22 115,-13 85,-4" fill="#facc15" />
+                </g>
+
+                <!-- 遊樂設施 4：旋轉木馬（中上方偏右） -->
+                <g transform="translate(685, 255)">
+                    <!-- 華麗屋頂 -->
+                    <polygon points="75,0 0,42 150,42" fill="#8b5cf6" />
+                    <polygon points="75,0 38,42 112,42" fill="#fde047" />
+                    <rect x="0" y="42" width="150" height="12" rx="4" fill="#ec4899" />
+                    <!-- 柱子與木馬剪影 -->
+                    <rect x="18" y="54" width="6" height="58" fill="#fbbf24" />
+                    <rect x="72" y="54" width="6" height="58" fill="#fbbf24" />
+                    <rect x="126" y="54" width="6" height="58" fill="#fbbf24" />
+                    <!-- 可愛小木馬 -->
+                    <ellipse cx="32" cy="86" rx="14" ry="8" fill="#ffffff" stroke="#a855f7" stroke-width="2" />
+                    <ellipse cx="75" cy="92" rx="14" ry="8" fill="#fef08a" stroke="#ec4899" stroke-width="2" />
+                    <ellipse cx="118" cy="84" rx="14" ry="8" fill="#ffffff" stroke="#3b82f6" stroke-width="2" />
+                    <!-- 底座 -->
+                    <rect x="6" y="112" width="138" height="16" rx="6" fill="#6366f1" />
+                </g>
+
+                <!-- 遊樂園下半部草地與廣場（花朵隨機生成區） -->
+                <path d="M0,382 Q300,350 600,378 T1200,368 L1200,750 L0,750 Z" fill="url(#parkLawn)" />
+
+                <!-- 園區彎曲彩色步道 -->
+                <path d="M-20,515 Q260,440 580,505 T1220,485" fill="none" stroke="#fde68a" stroke-width="58" stroke-linecap="round" opacity="0.9" />
+                <path d="M-20,515 Q260,440 580,505 T1220,485" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="14 16" opacity="0.35" />
+
+                <!-- 彩旗串裝飾 -->
+                <path d="M0,385 Q200,425 410,385 Q620,425 830,385 Q1020,425 1200,385" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.85" />
+                <g opacity="0.9">
+                    <polygon points="80,398 98,402 88,418" fill="#ef4444" />
+                    <polygon points="160,408 178,409 168,426" fill="#facc15" />
+                    <polygon points="245,406 263,404 254,422" fill="#3b82f6" />
+                    <polygon points="330,396 348,393 340,411" fill="#ec4899" />
+                    <polygon points="500,403 518,406 508,422" fill="#10b981" />
+                    <polygon points="590,408 608,408 598,425" fill="#f97316" />
+                    <polygon points="680,404 698,401 690,419" fill="#a855f7" />
+                    <polygon points="920,402 938,406 928,422" fill="#ef4444" />
+                    <polygon points="1010,408 1028,407 1019,424" fill="#3b82f6" />
+                    <polygon points="1100,398 1118,394 1110,412" fill="#facc15" />
+                </g>
+
+                <!-- 遊樂園歡迎拱門標示牌 -->
+                <g transform="translate(40, 398)">
+                    <rect x="8" y="28" width="8" height="36" fill="#b45309" />
+                    <rect x="94" y="28" width="8" height="36" fill="#b45309" />
+                    <rect x="0" y="0" width="110" height="32" rx="10" fill="#ec4899" stroke="#ffffff" stroke-width="3" />
+                    <text x="55" y="21" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="bold">平權遊樂園</text>
+                </g>
+
+                <!-- 草地光影點綴 -->
+                <ellipse cx="230" cy="650" rx="190" ry="65" fill="#bbf7d0" opacity="0.35" />
+                <ellipse cx="940" cy="640" rx="210" ry="70" fill="#22c55e" opacity="0.22" />
+            </svg>
+
+            <!-- 3 朵隨機出現在下半部的花朵容器 -->
+            <div id="flowersContainer" class="absolute inset-0"></div>
+        </section>
+
+        <!-- 下方圖例說明 -->
+        <footer class="flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs sm:text-sm text-slate-600 py-1">
+            <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-pink-500 text-white font-bold text-xs">!</span>
+                <span>尚未挑戰的花朵題組</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500 text-white font-bold text-xs">✓</span>
+                <span>已完成分類（點擊可查看解析）</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-500">
+                <span>🎲 每次重新載入，3 朵花都會隨機出現在草地不同位置喔！</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- 拖曳分類情境題彈窗 (Drag & Drop Quiz Modal) -->
+    <div id="quizModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+        <div class="modal-pop bg-white w-full max-w-3xl rounded-3xl shadow-2xl border-2 border-pink-200 overflow-hidden my-auto">
+            <!-- 彈窗頂部 -->
+            <div class="bg-gradient-to-r from-pink-500 via-rose-500 to-orange-500 px-5 sm:px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-3">
+                    <span id="modalFlowerEmoji" class="text-3xl">🌸</span>
+                    <div>
+                        <span id="modalGroupTag" class="text-xs font-bold bg-white/25 px-2.5 py-0.5 rounded-full">花朵題組 #1</span>
+                        <h2 id="modalGroupTitle" class="text-base sm:text-xl font-black mt-0.5">校園情境觀念分類</h2>
+                    </div>
+                </div>
+                <button id="closeQuizModalBtn" type="button"
+                    class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white text-xl font-bold transition-colors"
+                    aria-label="關閉視窗">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 彈窗內容 -->
+            <div class="p-4 sm:p-6">
+                <!-- 操作提示 -->
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 mb-4 text-xs sm:text-sm text-amber-900 flex items-center gap-2">
+                    <span>👆</span>
+                    <span>請將下方的 <strong>2 張行為／語句卡片</strong>，拖曳（或先點擊卡片再點擊目標框）放入正確的分類框中。</span>
+                </div>
+
+                <!-- 待分類卡片區 -->
+                <div id="sourcePoolWrapper" class="mb-5">
+                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">待分類的情境卡片</div>
+                    <div id="sourcePool" data-zone="pool"
+                        class="drop-zone min-h-[84px] p-3 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 flex flex-col sm:flex-row gap-3 items-stretch justify-center">
+                        <!-- 卡片由 JS 動態填入 -->
+                    </div>
+                </div>
+
+                <!-- 兩大目標分類框：性別平等 vs 性別不平等 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                    <!-- 性別平等框 -->
+                    <div id="equalZone" data-zone="equal"
+                        class="drop-zone min-h-[150px] rounded-2xl bg-emerald-50/80 border-2 border-dashed border-emerald-400 p-3.5 flex flex-col">
+                        <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-emerald-200">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center font-black text-sm">✓</span>
+                                <h3 class="font-black text-emerald-900 text-base sm:text-lg">性別平等</h3>
+                            </div>
+                            <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">尊重・多元・公平</span>
+                        </div>
+                        <div id="equalZoneCards" class="flex-1 flex flex-col gap-2.5 justify-center">
+                            <p class="zone-placeholder text-center text-xs sm:text-sm text-emerald-600/70 py-4 pointer-events-none">
+                                將符合「性別平等」的卡片拖進這裡
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 性別不平等框 -->
+                    <div id="unequalZone" data-zone="unequal"
+                        class="drop-zone min-h-[150px] rounded-2xl bg-rose-50/80 border-2 border-dashed border-rose-400 p-3.5 flex flex-col">
+                        <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-rose-200">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center font-black text-sm">✕</span>
+                                <h3 class="font-black text-rose-900 text-base sm:text-lg">性別不平等</h3>
+                            </div>
+                            <span class="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">歧視・刻板印象</span>
+                        </div>
+                        <div id="unequalZoneCards" class="flex-1 flex flex-col gap-2.5 justify-center">
+                            <p class="zone-placeholder text-center text-xs sm:text-sm text-rose-600/70 py-4 pointer-events-none">
+                                將屬於「性別不平等」的卡片拖進這裡
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 提交後顯示的解析區 -->
+                <div id="groupFeedbackArea" class="hidden mb-4 p-4 rounded-2xl bg-slate-50 border-2 border-slate-200 space-y-2.5"></div>
+
+                <!-- 底部操作按鈕區 -->
+                <div class="flex items-center justify-end gap-3">
+                    <button id="submitGroupBtn" type="button" disabled
+                        class="px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white font-black text-base shadow-md transition-all active:scale-95">
+                        確認分類答案
+                    </button>
+                    <button id="continueParkBtn" type="button"
+                        class="hidden px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-base shadow-md transition-all active:scale-95">
+                        返回遊樂園繼續探索 →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 最終結算畫面（固定顯示在網頁正中間） -->
+    <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+        <div class="modal-pop relative bg-white w-full max-w-md rounded-3xl shadow-2xl border-2 border-amber-300 overflow-hidden text-center p-6 sm:p-8">
+            <!-- 彩帶容器（平權達人時顯示） -->
+            <div id="confettiContainer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+            <div class="relative z-10">
+                <div id="resultBadgeIcon" class="text-6xl mb-2">🏆</div>
+                <p class="text-xs sm:text-sm font-bold text-slate-500 tracking-wider uppercase mb-1">第二關 挑戰結果</p>
+                <!-- 等級標題：再加油 / 進步中 / 平權達人 -->
+                <div id="resultRankPill" class="inline-block px-5 py-1.5 rounded-full text-xl sm:text-2xl font-black mb-4 shadow-sm">
+                    平權達人
+                </div>
+
+                <!-- 分數展示 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl py-3.5 px-6 mb-4 flex items-baseline justify-center gap-2">
+                    <span class="text-slate-600 font-bold text-sm">答對題數</span>
+                    <span id="finalScoreText" class="text-4xl font-black text-[#FF3A21]">0</span>
+                    <span class="text-slate-500 font-bold text-base">/ 6 題</span>
+                </div>
+
+                <!-- 評語 -->
+                <p id="resultMessage" class="text-slate-700 leading-relaxed mb-6 text-sm sm:text-base"></p>
+
+                <!-- 行動按鈕區（再次挑戰 或 下載學習證書） -->
+                <div id="resultActionArea" class="flex flex-col gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ==========================================
+         * 1. 第二關花朵題組資料 (3 朵花 × 2 個觀念 = 6 題)
+         * ==========================================
+         */
+        const FLOWER_GROUPS = [
+            {
+                id: 1,
+                title: "校園與興趣情境",
+                flowerName: "陽光向日葵",
+                emoji: "🌻",
+                petalColor: "#facc15",
+                petalStroke: "#ca8a04",
+                centerColor: "#78350f",
+                items: [
+                    {
+                        id: "1a",
+                        text: "老師鼓勵不論男生或女生，都可以自由參加機器人社團或烘焙社團。",
+                        correctZone: "equal",
+                        explanation: "尊重每個人依興趣選擇社團，不以性別設限，符合性別平等精神。"
+                    },
+                    {
+                        id: "1b",
+                        text: "同學嘲笑說：「男生讀護理系很奇怪，照顧病人應該是女生的工作。」",
+                        correctZone: "unequal",
+                        explanation: "將特定科系或職業綁定單一性別，屬於典型的性別刻板印象與不平等。"
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "家庭與生活情境",
+                flowerName: "粉嫩櫻花",
+                emoji: "🌸",
+                petalColor: "#f472b6",
+                petalStroke: "#db2777",
+                centerColor: "#fef08a",
+                items: [
+                    {
+                        id: "2a",
+                        text: "爸爸和媽媽商量後輪流請育嬰假，共同分擔照顧新生兒與家務的責任。",
+                        correctZone: "equal",
+                        explanation: "育兒與家務是雙親共同的責任，不分性別協力分擔，展現性別平權。"
+                    },
+                    {
+                        id: "2b",
+                        text: "過年家族聚餐後，長輩只要求家裡的女生去洗碗，男生都在客廳看電視。",
+                        correctZone: "unequal",
+                        explanation: "理所當然將無酬家務交給女性承擔，忽略男性同樣應分擔家事，屬於性別不平等。"
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "職場與社會情境",
+                flowerName: "夢幻紫花",
+                emoji: "🌺",
+                petalColor: "#a78bfa",
+                petalStroke: "#7c3aed",
+                centerColor: "#fde047",
+                items: [
+                    {
+                        id: "3a",
+                        text: "企業在徵才與核薪時只看專業能力與工作表現，不詢問求職者的婚姻或生育計畫。",
+                        correctZone: "equal",
+                        explanation: "以專業能力作為評量標準、消除招募歧視，落實職場性別平等。"
+                    },
+                    {
+                        id: "3b",
+                        text: "主管認為女性情緒化、不適合領導團隊，因此只將高階主管升遷機會留給男性。",
+                        correctZone: "unequal",
+                        explanation: "因性別偏見剝奪女性的升遷機會（玻璃天花板現象），明顯違反性別平權。"
+                    }
+                ]
+            }
+        ];
+
+        /**
+         * ==========================================
+         * 2. 遊戲狀態管理
+         * ==========================================
+         */
+        const gameState = {
+            // 記錄每朵花的隨機座標：{ [groupId]: { x: 'xx%', y: 'yy%' } }
+            flowerPositions: {},
+            // 記錄每朵花的作答狀態：{ [groupId]: { submitted: true, placements: { [itemId]: 'equal'|'unequal' }, correctInGroup: number } }
+            groupResults: {},
+            // 當前開啟的題組 ID 與暫存卡片放置位置
+            activeGroupId: null,
+            tempPlacements: {},
+            selectedCardId: null,
+            correctCount: 0,
+            answeredItemsCount: 0,
+            soundEnabled: true,
+            resultShown: false
+        };
+
+        /**
+         * ==========================================
+         * 3. 簡易 Web Audio API 音效合成
+         * ==========================================
+         */
+        let audioCtx = null;
+
+        function playTone(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'click' || type === 'drop') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(type === 'drop' ? 580 : 480, now);
+                    osc.frequency.exponentialRampToValueAtTime(720, now + 0.08);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'correct') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.linearRampToValueAtTime(170, now + 0.24);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                } else if (type === 'win') {
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                        g.gain.setValueAtTime(0.14, now + idx * 0.11);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.36);
+                        o.start(now + idx * 0.11);
+                        o.stop(now + idx * 0.11 + 0.36);
+                    });
+                }
+            } catch (err) {
+                console.warn('音效播放略過:', err);
+            }
+        }
+
+        /**
+         * ==========================================
+         * 4. 每次載入網頁，在下半部隨機生成 3 朵花的位置
+         * ==========================================
+         * 將水平區域分為左、中、右三區並洗牌，
+         * 垂直位置限制在 58% ~ 85%（確保皆位於場景下半部且彼此不重疊）。
+         */
+        function generateRandomFlowerPositions() {
+            const horizontalSlots = [
+                { minX: 14, maxX: 30 },
+                { minX: 42, maxX: 58 },
+                { minX: 70, maxX: 86 }
+            ];
+
+            // 洗牌水平區間順序，讓每次載入每朵花的位置更隨機
+            for (let i = horizontalSlots.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [horizontalSlots[i], horizontalSlots[j]] = [horizontalSlots[j], horizontalSlots[i]];
+            }
+
+            FLOWER_GROUPS.forEach((group, idx) => {
+                const slot = horizontalSlots[idx];
+                const randX = slot.minX + Math.random() * (slot.maxX - slot.minX);
+                const randY = 58 + Math.random() * 27; // 58% ~ 85%（下半部草地區）
+                gameState.flowerPositions[group.id] = {
+                    x: `${randX.toFixed(1)}%`,
+                    y: `${randY.toFixed(1)}%`
+                };
+            });
+        }
+
+        /**
+         * ==========================================
+         * 5. 生成花朵 SVG 圖示並渲染到遊樂園下半部
+         * ==========================================
+         */
+        function createFlowerSVG(group, isCompleted) {
+            return `
+                <svg class="flower-sway w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 drop-shadow-md" viewBox="0 0 110 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 地面陰影 -->
+                    <ellipse cx="55" cy="99" rx="26" ry="7" fill="#14532d" opacity="0.28" />
+                    <!-- 莖與葉子 -->
+                    <path d="M55 96 Q53 76 55 54" stroke="#15803d" stroke-width="6" stroke-linecap="round" />
+                    <path d="M54 80 Q32 76 30 62 Q46 62 54 74 Z" fill="#22c55e" stroke="#15803d" stroke-width="2" />
+                    <path d="M56 76 Q78 72 80 58 Q64 58 56 70 Z" fill="#22c55e" stroke="#15803d" stroke-width="2" />
+
+                    <!-- 6 片圓潤花瓣 -->
+                    <g transform="translate(55, 42)">
+                        <circle cx="0" cy="-19" r="14" fill="${group.petalColor}" stroke="${group.petalStroke}" stroke-width="2" />
+                        <circle cx="17" cy="-9" r="14" fill="${group.petalColor}" stroke="${group.petalStroke}" stroke-width="2" />
+                        <circle cx="17" cy="10" r="14" fill="${group.petalColor}" stroke="${group.petalStroke}" stroke-width="2" />
+                        <circle cx="0" cy="19" r="14" fill="${group.petalColor}" stroke="${group.petalStroke}" stroke-width="2" />
+                        <circle cx="-17" cy="10" r="14" fill="${group.petalColor}" stroke="${group.petalStroke}" stroke-width="2" />
+                        <circle cx="-17" cy="-9" r="14" fill="${group.petalColor}" stroke="${group.petalStroke}" stroke-width="2" />
+                        <!-- 花蕊 -->
+                        <circle cx="0" cy="0" r="13" fill="${group.centerColor}" stroke="#ffffff" stroke-width="2.5" />
+                        <!-- 可愛笑臉 -->
+                        <circle cx="-4" cy="-2" r="1.8" fill="${group.centerColor === '#78350f' ? '#fef08a' : '#78350f'}" />
+                        <circle cx="4" cy="-2" r="1.8" fill="${group.centerColor === '#78350f' ? '#fef08a' : '#78350f'}" />
+                        <path d="M-4 3 Q0 7 4 3" stroke="${group.centerColor === '#78350f' ? '#fef08a' : '#78350f'}" stroke-width="2" stroke-linecap="round" fill="none" />
+                    </g>
+
+                    ${isCompleted ? `<circle cx="55" cy="42" r="34" stroke="#fde047" stroke-width="2.5" stroke-dasharray="6 6" opacity="0.9" />` : ''}
+                </svg>
+            `;
+        }
+
+        function renderFlowers() {
+            const container = document.getElementById('flowersContainer');
+            container.innerHTML = '';
+
+            FLOWER_GROUPS.forEach(group => {
+                const pos = gameState.flowerPositions[group.id];
+                const result = gameState.groupResults[group.id];
+                const isDone = Boolean(result && result.submitted);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'flower-node flex flex-col items-center group focus:outline-none';
+                btn.style.left = pos.x;
+                btn.style.top = pos.y;
+                btn.setAttribute('aria-label', `花朵題組 ${group.id}：${group.title}`);
+
+                const badgeHtml = isDone
+                    ? `<span class="absolute -top-1 right-1 px-2 h-7 rounded-full bg-emerald-500 text-white border-2 border-white shadow-md flex items-center justify-center font-black text-xs">✓ ${result.correctInGroup}/2</span>`
+                    : `<span class="pulse-badge absolute -top-1 right-1 w-7 h-7 rounded-full bg-pink-500 text-white border-2 border-white shadow-md flex items-center justify-center font-black text-sm">!</span>`;
+
+                btn.innerHTML = `
+                    <div class="relative">
+                        ${createFlowerSVG(group, isDone)}
+                        ${badgeHtml}
+                    </div>
+                    <span class="-mt-1 px-3 py-0.5 rounded-full text-xs sm:text-sm font-bold shadow-md border transition-colors whitespace-nowrap
+                        ${isDone
+                            ? 'bg-emerald-600 text-white border-emerald-200'
+                            : 'bg-white/95 text-rose-900 border-pink-300 group-hover:bg-pink-500 group-hover:text-white'
+                        }">
+                        ${group.flowerName}（2題）
+                    </span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    playTone('click');
+                    openGroupModal(group.id);
+                });
+
+                container.appendChild(btn);
+            });
+        }
+
+        /**
+         * ==========================================
+         * 6. 開啟花朵題組彈窗 & 渲染可拖曳卡片
+         * ==========================================
+         */
+        const quizModal = document.getElementById('quizModal');
+        const sourcePool = document.getElementById('sourcePool');
+        const equalZoneCards = document.getElementById('equalZoneCards');
+        const unequalZoneCards = document.getElementById('unequalZoneCards');
+        const submitGroupBtn = document.getElementById('submitGroupBtn');
+        const continueParkBtn = document.getElementById('continueParkBtn');
+        const groupFeedbackArea = document.getElementById('groupFeedbackArea');
+
+        function openGroupModal(groupId) {
+            const group = FLOWER_GROUPS.find(g => g.id === groupId);
+            if (!group) return;
+
+            gameState.activeGroupId = groupId;
+            gameState.selectedCardId = null;
+
+            document.getElementById('modalFlowerEmoji').textContent = group.emoji;
+            document.getElementById('modalGroupTag').textContent = `花朵題組 #${group.id} · ${group.flowerName}`;
+            document.getElementById('modalGroupTitle').textContent = group.title;
+
+            const existing = gameState.groupResults[groupId];
+            if (existing && existing.submitted) {
+                gameState.tempPlacements = { ...existing.placements };
+            } else {
+                // 初始化兩張卡片都在待分類區
+                gameState.tempPlacements = {};
+                group.items.forEach(item => {
+                    gameState.tempPlacements[item.id] = 'pool';
+                });
+            }
+
+            renderModalCards();
+            quizModal.classList.remove('hidden');
+            quizModal.classList.add('flex');
+        }
+
+        function renderModalCards() {
+            const group = FLOWER_GROUPS.find(g => g.id === gameState.activeGroupId);
+            if (!group) return;
+
+            const existing = gameState.groupResults[group.id];
+            const isLocked = Boolean(existing && existing.submitted);
+
+            sourcePool.innerHTML = '';
+            equalZoneCards.innerHTML = '';
+            unequalZoneCards.innerHTML = '';
+
+            let equalCount = 0;
+            let unequalCount = 0;
+            let poolCount = 0;
+
+            group.items.forEach((item, idx) => {
+                const zone = gameState.tempPlacements[item.id] || 'pool';
+                const card = document.createElement('div');
+                card.dataset.cardId = item.id;
+                card.className = 'drag-card bg-white rounded-xl p-3.5 border-2 shadow-sm text-sm sm:text-base text-slate-800 leading-snug relative';
+
+                if (zone === 'pool') {
+                    card.classList.add('flex-1');
+                }
+
+                if (!isLocked) {
+                    card.draggable = true;
+                    card.classList.add('border-amber-300', 'hover:border-amber-500');
+                    if (gameState.selectedCardId === item.id) {
+                        card.classList.add('selected-card');
+                    }
+                    bindCardInteractions(card, item.id);
+                } else {
+                    card.draggable = false;
+                    card.style.cursor = 'default';
+                    const isCorrect = zone === item.correctZone;
+                    card.classList.add(
+                        isCorrect ? 'border-emerald-500' : 'border-rose-500',
+                        isCorrect ? 'bg-emerald-50/70' : 'bg-rose-50/70'
+                    );
+                }
+
+                const statusBadge = isLocked
+                    ? (zone === item.correctZone
+                        ? `<span class="inline-flex items-center gap-1 text-xs font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full ml-1">✓ 正確</span>`
+                        : `<span class="inline-flex items-center gap-1 text-xs font-black text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full ml-1">✕ 應為「${item.correctZone === 'equal' ? '性別平等' : '性別不平等'}」</span>`)
+                    : `<span class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">☰ 拖曳或點擊</span>`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-xs font-black text-slate-400">觀念 ${idx + 1}</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="font-medium">${item.text}</p>
+                `;
+
+                if (zone === 'equal') {
+                    equalZoneCards.appendChild(card);
+                    equalCount++;
+                } else if (zone === 'unequal') {
+                    unequalZoneCards.appendChild(card);
+                    unequalCount++;
+                } else {
+                    sourcePool.appendChild(card);
+                    poolCount++;
+                }
+            });
+
+            // 空白區域提示文字
+            if (poolCount === 0) {
+                sourcePool.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 py-3 text-center">所有卡片已放入分類框中！${isLocked ? '' : '（也可拖回此區調整）'}</p>`;
+            }
+            if (equalCount === 0) {
+                equalZoneCards.innerHTML = `<p class="zone-placeholder text-center text-xs sm:text-sm text-emerald-600/70 py-4 pointer-events-none">將符合「性別平等」的卡片拖進這裡</p>`;
+            }
+            if (unequalCount === 0) {
+                unequalZoneCards.innerHTML = `<p class="zone-placeholder text-center text-xs sm:text-sm text-rose-600/70 py-4 pointer-events-none">將屬於「性別不平等」的卡片拖進這裡</p>`;
+            }
+
+            // 按鈕與解析區顯示狀態
+            if (isLocked) {
+                submitGroupBtn.classList.add('hidden');
+                continueParkBtn.classList.remove('hidden');
+                continueParkBtn.textContent = gameState.answeredItemsCount === 6
+                    ? '查看最終等級結果 →'
+                    : '返回遊樂園繼續探索 →';
+                renderGroupFeedback(group, existing.placements);
+            } else {
+                submitGroupBtn.classList.remove('hidden');
+                continueParkBtn.classList.add('hidden');
+                groupFeedbackArea.classList.add('hidden');
+                // 兩張卡片都已分類（不在 pool）才啟用確認按鈕
+                submitGroupBtn.disabled = poolCount > 0;
+            }
+        }
+
+        /**
+         * ==========================================
+         * 7. 拖曳互動實作（同時支援桌機滑鼠拖曳、手機觸控拖曳、以及點擊選取放置）
+         * ==========================================
+         */
+        let touchGhostEl = null;
+        let touchDraggingCardId = null;
+
+        function bindCardInteractions(card, cardId) {
+            // (A) 桌機 HTML5 Drag & Drop
+            card.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', cardId);
+                e.dataTransfer.effectAllowed = 'move';
+                card.classList.add('dragging');
+                gameState.selectedCardId = null;
+            });
+
+            card.addEventListener('dragend', () => {
+                card.classList.remove('dragging');
+                clearZoneHighlights();
+            });
+
+            // (B) 點擊卡片選取（點擊後再點目標框即可放入，方便單手與無障礙操作）
+            card.addEventListener('click', (e) => {
+                e.stopPropagation();
+                playTone('click');
+                gameState.selectedCardId = (gameState.selectedCardId === cardId) ? null : cardId;
+                renderModalCards();
+            });
+
+            // (C) 手機／平板觸控拖曳
+            let touchStartX = 0;
+            let touchStartY = 0;
+            let isTouchMoving = false;
+
+            card.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
+                const touch = e.touches[0];
+                touchStartX = touch.clientX;
+                touchStartY = touch.clientY;
+                isTouchMoving = false;
+                touchDraggingCardId = cardId;
+            }, { passive: true });
+
+            card.addEventListener('touchmove', (e) => {
+                if (!touchDraggingCardId) return;
+                const touch = e.touches[0];
+                const dist = Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY);
+
+                // 移動超過 8px 才視為拖曳，避免影響單純點擊
+                if (!isTouchMoving && dist > 8) {
+                    isTouchMoving = true;
+                    createTouchGhost(card, touch.clientX, touch.clientY);
+                    card.classList.add('dragging');
+                }
+
+                if (isTouchMoving && touchGhostEl) {
+                    e.preventDefault();
+                    touchGhostEl.style.left = `${touch.clientX}px`;
+                    touchGhostEl.style.top = `${touch.clientY}px`;
+                    highlightDropZoneAtPoint(touch.clientX, touch.clientY);
+                }
+            }, { passive: false });
+
+            card.addEventListener('touchend', (e) => {
+                if (isTouchMoving && touchDraggingCardId) {
+                    const touch = e.changedTouches[0];
+                    const targetZone = getDropZoneAtPoint(touch.clientX, touch.clientY);
+                    if (targetZone) {
+                        moveCardToZone(touchDraggingCardId, targetZone);
+                    }
+                    removeTouchGhost();
+                    card.classList.remove('dragging');
+                    clearZoneHighlights();
+                }
+                touchDraggingCardId = null;
+                isTouchMoving = false;
+            });
+        }
+
+        function createTouchGhost(card, x, y) {
+            removeTouchGhost();
+            const rect = card.getBoundingClientRect();
+            const ghost = card.cloneNode(true);
+            ghost.classList.add('touch-drag-ghost');
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.left = `${x}px`;
+            ghost.style.top = `${y}px`;
+            document.body.appendChild(ghost);
+            touchGhostEl = ghost;
+        }
+
+        function removeTouchGhost() {
+            if (touchGhostEl && touchGhostEl.parentNode) {
+                touchGhostEl.parentNode.removeChild(touchGhostEl);
+            }
+            touchGhostEl = null;
+        }
+
+        function getDropZoneAtPoint(x, y) {
+            const zones = document.querySelectorAll('.drop-zone');
+            for (const zone of zones) {
+                const rect = zone.getBoundingClientRect();
+                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                    return zone.dataset.zone;
+                }
+            }
+            return null;
+        }
+
+        function highlightDropZoneAtPoint(x, y) {
+            clearZoneHighlights();
+            const zones = document.querySelectorAll('.drop-zone');
+            for (const zone of zones) {
+                const rect = zone.getBoundingClientRect();
+                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                    zone.classList.add('drag-over');
+                    break;
+                }
+            }
+        }
+
+        function clearZoneHighlights() {
+            document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drag-over'));
+        }
+
+        function moveCardToZone(cardId, targetZone) {
+            const existing = gameState.groupResults[gameState.activeGroupId];
+            if (existing && existing.submitted) return;
+            gameState.tempPlacements[cardId] = targetZone;
+            gameState.selectedCardId = null;
+            playTone('drop');
+            renderModalCards();
+        }
+
+        // 綁定三個放置區（pool、equal、unequal）的拖放與點擊事件
+        ['sourcePool', 'equalZone', 'unequalZone'].forEach(id => {
+            const zoneEl = document.getElementById(id);
+            const zoneName = zoneEl.dataset.zone;
+
+            zoneEl.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                zoneEl.classList.add('drag-over');
+            });
+
+            zoneEl.addEventListener('dragleave', (e) => {
+                if (!zoneEl.contains(e.relatedTarget)) {
+                    zoneEl.classList.remove('drag-over');
+                }
+            });
+
+            zoneEl.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zoneEl.classList.remove('drag-over');
+                const cardId = e.dataTransfer.getData('text/plain');
+                if (cardId) {
+                    moveCardToZone(cardId, zoneName);
+                }
+            });
+
+            // 支援先點擊卡片、再點擊分類框快速放入
+            zoneEl.addEventListener('click', () => {
+                if (gameState.selectedCardId) {
+                    moveCardToZone(gameState.selectedCardId, zoneName);
+                }
+            });
+        });
+
+        /**
+         * ==========================================
+         * 8. 提交題組答案與顯示解析
+         * ==========================================
+         */
+        submitGroupBtn.addEventListener('click', () => {
+            const group = FLOWER_GROUPS.find(g => g.id === gameState.activeGroupId);
+            if (!group) return;
+            if (gameState.groupResults[group.id]?.submitted) return;
+
+            let correctInGroup = 0;
+            group.items.forEach(item => {
+                if (gameState.tempPlacements[item.id] === item.correctZone) {
+                    correctInGroup += 1;
+                }
+            });
+
+            gameState.groupResults[group.id] = {
+                submitted: true,
+                placements: { ...gameState.tempPlacements },
+                correctInGroup
+            };
+
+            gameState.correctCount += correctInGroup;
+            gameState.answeredItemsCount += group.items.length;
+
+            if (correctInGroup === 2) {
+                playTone('correct');
+            } else {
+                playTone('wrong');
+            }
+
+            updateHUD();
+            renderFlowers();
+            renderModalCards();
+        });
+
+        function renderGroupFeedback(group, placements) {
+            groupFeedbackArea.classList.remove('hidden');
+            groupFeedbackArea.innerHTML = `<div class="text-sm font-black text-slate-800 mb-1">💡 觀念解析：</div>`;
+
+            group.items.forEach((item, idx) => {
+                const isCorrect = placements[item.id] === item.correctZone;
+                const row = document.createElement('div');
+                row.className = `text-xs sm:text-sm p-2.5 rounded-xl border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`;
+                row.innerHTML = `
+                    <span class="font-black">${isCorrect ? '✓' : '✕'} 觀念 ${idx + 1}（${item.correctZone === 'equal' ? '性別平等' : '性別不平等'}）：</span>
+                    <span>${item.explanation}</span>
+                `;
+                groupFeedbackArea.appendChild(row);
+            });
+        }
+
+        function closeQuizModal() {
+            quizModal.classList.add('hidden');
+            quizModal.classList.remove('flex');
+
+            // 檢查是否全部 6 題都已完成作答
+            if (gameState.answeredItemsCount === 6 && !gameState.resultShown) {
+                gameState.resultShown = true;
+                setTimeout(showFinalResult, 240);
+            }
+        }
+
+        /**
+         * ==========================================
+         * 9. 更新頂部答對題數與進度條
+         * ==========================================
+         */
+        function updateHUD() {
+            document.getElementById('correctCountDisplay').textContent = gameState.correctCount;
+            document.getElementById('answeredCountDisplay').textContent = gameState.answeredItemsCount;
+            document.getElementById('progressBar').style.width = `${(gameState.answeredItemsCount / 6) * 100}%`;
+        }
+
+        /**
+         * ==========================================
+         * 10. 結算等級判定（網頁正中間顯示）
+         * ==========================================
+         * 0~2 題：再加油 -> 出現「再次挑戰」按鈕（重新載入網頁）
+         * 3~4 題：進步中 -> 出現「再次挑戰」按鈕（重新載入網頁）
+         * 5~6 題：平權達人 -> 出現「下載學習證書」按鈕（連結至 certificate.html）
+         */
+        function showFinalResult() {
+            const resultModal = document.getElementById('resultModal');
+            const resultBadgeIcon = document.getElementById('resultBadgeIcon');
+            const resultRankPill = document.getElementById('resultRankPill');
+            const finalScoreText = document.getElementById('finalScoreText');
+            const resultMessage = document.getElementById('resultMessage');
+            const resultActionArea = document.getElementById('resultActionArea');
+            const confettiContainer = document.getElementById('confettiContainer');
+
+            const score = gameState.correctCount;
+            finalScoreText.textContent = score;
+            confettiContainer.innerHTML = '';
+            resultActionArea.innerHTML = '';
+
+            // 儲存成績至 localStorage，方便第三頁 certificate.html 讀取（若需要）
+            try {
+                localStorage.setItem('sdgs_level2_score', String(score));
+            } catch (e) {
+                // 略過無痕模式限制
+            }
+
+            if (score >= 5) {
+                // 等級：平權達人
+                playTone('win');
+                resultBadgeIcon.textContent = '🏆';
+                resultRankPill.textContent = '平權達人';
+                resultRankPill.className = 'inline-block px-6 py-1.5 rounded-full text-xl sm:text-2xl font-black mb-4 shadow-sm bg-gradient-to-r from-emerald-500 to-teal-500 text-white';
+                resultMessage.textContent = '太優秀了！你能敏銳分辨生活中的性別平等與刻板印象，恭喜榮獲「平權達人」稱號！';
+
+                // 灑下慶祝彩帶
+                const colors = ['#FF3A21', '#facc15', '#34d399', '#38bdf8', '#f472b6'];
+                for (let i = 0; i < 28; i++) {
+                    const piece = document.createElement('div');
+                    piece.className = 'confetti-piece';
+                    piece.style.left = `${Math.random() * 100}%`;
+                    piece.style.backgroundColor = colors[i % colors.length];
+                    piece.style.animationDelay = `${Math.random() * 1.4}s`;
+                    piece.style.animationDuration = `${1.8 + Math.random() * 1.3}s`;
+                    confettiContainer.appendChild(piece);
+                }
+
+                // 下載學習證書按鈕，連結到第三頁 certificate.html
+                const certLink = document.createElement('a');
+                certLink.href = 'certificate.html';
+                certLink.className = 'w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-lg shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 inline-flex items-center justify-center gap-2';
+                certLink.innerHTML = '<span>📜</span><span>下載學習證書</span>';
+                resultActionArea.appendChild(certLink);
+
+            } else if (score >= 3) {
+                // 等級：進步中
+                playTone('wrong');
+                resultBadgeIcon.textContent = '🌱';
+                resultRankPill.textContent = '進步中';
+                resultRankPill.className = 'inline-block px-6 py-1.5 rounded-full text-xl sm:text-2xl font-black mb-4 shadow-sm bg-gradient-to-r from-amber-400 to-orange-400 text-white';
+                resultMessage.textContent = '你已經掌握了不少性別平權觀念，再細心一點就能成為「平權達人」喔！';
+
+                appendRetryButton(resultActionArea);
+            } else {
+                // 等級：再加油
+                playTone('wrong');
+                resultBadgeIcon.textContent = '💪';
+                resultRankPill.textContent = '再加油';
+                resultRankPill.className = 'inline-block px-6 py-1.5 rounded-full text-xl sm:text-2xl font-black mb-4 shadow-sm bg-gradient-to-r from-rose-500 to-pink-500 text-white';
+                resultMessage.textContent = '別氣餒！回想剛剛每張卡片的觀念解析，再挑戰一次一定會進步很多！';
+
+                appendRetryButton(resultActionArea);
+            }
+
+            resultModal.classList.remove('hidden');
+            resultModal.classList.add('flex');
+        }
+
+        function appendRetryButton(container) {
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-lg shadow-lg shadow-orange-500/30 transition-all hover:-translate-y-0.5 flex items-center justify-center gap-2';
+            retryBtn.innerHTML = '<span>🔄</span><span>再次挑戰</span>';
+            retryBtn.addEventListener('click', () => {
+                window.location.reload();
+            });
+            container.appendChild(retryBtn);
+        }
+
+        /**
+         * ==========================================
+         * 11. 事件綁定與初始化
+         * ==========================================
+         */
+        document.getElementById('closeQuizModalBtn').addEventListener('click', closeQuizModal);
+        continueParkBtn.addEventListener('click', closeQuizModal);
+
+        quizModal.addEventListener('click', (e) => {
+            if (e.target === quizModal) {
+                closeQuizModal();
+            }
+        });
+
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            document.getElementById('soundIcon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+        });
+
+        // 頁面載入後隨機定位 3 朵花並初始化畫面
+        window.addEventListener('DOMContentLoaded', () => {
+            generateRandomFlowerPositions();
+            renderFlowers();
+            updateHUD();
+        });
+    </script>
+</body>
+</html>
